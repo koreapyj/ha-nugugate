@@ -1,0 +1,13 @@
+{
+  "domain": "nugugate",
+  "name": "SKT NUGU Smart Home",
+  "codeowners": [],
+  "config_flow": true,
+  "dependencies": ["http"],
+  "documentation": "https://github.com/koreapyj/ha-nugugate",
+  "integration_type": "hub",
+  "iot_class": "cloud_polling",
+  "issue_tracker": "https://github.com/koreapyj/ha-nugugate/issues",
+  "requirements": [],
+  "version": "0.1.0"
+}

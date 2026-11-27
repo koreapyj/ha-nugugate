@@ -1,0 +1,78 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "T ID 로그인",
+        "description": "로그인 결과를 Home Assistant로 가져올 방법을 선택하세요.",
+        "menu_options": {
+          "callback": "로그인 후 자동으로 돌아오기",
+          "paste": "로그인 후 주소를 직접 붙여넣기"
+        }
+      },
+      "callback": {
+        "title": "T ID 로그인"
+      },
+      "paste": {
+        "title": "T ID 로그인",
+        "description": "1. [T ID 로그인 페이지]({login_url})를 열어 로그인합니다.\n2. 로그인이 끝나면 열 수 없는 페이지로 이동합니다. 정상입니다.\n3. 그 페이지의 주소 표시줄에 있는 주소 전체를 복사해 아래에 붙여넣습니다.",
+        "data": {
+          "url": "로그인 후 주소"
+        }
+      },
+      "reauth_confirm": {
+        "title": "다시 로그인",
+        "description": "SKT 스마트홈 로그인이 만료되었습니다. T ID로 다시 로그인하세요."
+      }
+    },
+    "error": {
+      "invalid_url": "주소에 로그인 결과가 없습니다. # 뒤쪽을 포함해 주소 전체를 복사하세요.",
+      "invalid_auth": "SKT 스마트홈이 로그인을 거부했습니다. 새 링크로 다시 로그인하세요.",
+      "cannot_connect": "SKT 스마트홈 서버에 연결할 수 없습니다."
+    },
+    "abort": {
+      "already_configured": "이미 등록된 계정입니다.",
+      "cannot_connect": "SKT 스마트홈 서버에 연결할 수 없습니다.",
+      "invalid_auth": "SKT 스마트홈이 로그인을 거부했습니다.",
+      "reauth_successful": "다시 로그인했습니다.",
+      "wrong_account": "등록된 계정과 다른 계정입니다."
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "bucket_full": {
+        "name": "물통"
+      }
+    },
+    "humidifier": {
+      "dehumidifier": {
+        "state_attributes": {
+          "mode": {
+            "state": {
+              "auto": "자동",
+              "normal": "일반",
+              "clothes_dry": "의류건조",
+              "shoes_dry": "신발건조",
+              "sleep": "취침",
+              "boost": "부스트"
+            }
+          }
+        }
+      }
+    },
+    "select": {
+      "airflow": {
+        "name": "풍량",
+        "state": {
+          "low": "약",
+          "medium": "중",
+          "high": "강"
+        }
+      }
+    },
+    "switch": {
+      "child_lock": {
+        "name": "잠금"
+      }
+    }
+  }
+}

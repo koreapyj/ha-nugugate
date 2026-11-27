@@ -1,0 +1,78 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Log in with T ID",
+        "description": "Choose how to hand the login result back to Home Assistant.",
+        "menu_options": {
+          "callback": "Log in and return automatically",
+          "paste": "Log in and paste the address manually"
+        }
+      },
+      "callback": {
+        "title": "Log in with T ID"
+      },
+      "paste": {
+        "title": "Log in with T ID",
+        "description": "1. Open the [T ID login page]({login_url}) and log in.\n2. The browser then lands on a page that cannot be loaded. This is expected.\n3. Copy the whole address from the address bar of that page and paste it below.",
+        "data": {
+          "url": "Address after login"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Log in again",
+        "description": "The SKT Smart Home login has expired. Log in with T ID again."
+      }
+    },
+    "error": {
+      "invalid_url": "The address does not contain a login result. Copy the whole address, including everything after #.",
+      "invalid_auth": "SKT Smart Home rejected the login. Log in again with the new link.",
+      "cannot_connect": "Could not reach the SKT Smart Home servers."
+    },
+    "abort": {
+      "already_configured": "This account is already configured.",
+      "cannot_connect": "Could not reach the SKT Smart Home servers.",
+      "invalid_auth": "SKT Smart Home rejected the login.",
+      "reauth_successful": "Logged in again.",
+      "wrong_account": "This is a different account from the one configured."
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "bucket_full": {
+        "name": "Water bucket"
+      }
+    },
+    "humidifier": {
+      "dehumidifier": {
+        "state_attributes": {
+          "mode": {
+            "state": {
+              "auto": "Auto",
+              "normal": "Normal",
+              "clothes_dry": "Clothes drying",
+              "shoes_dry": "Shoe drying",
+              "sleep": "Sleep",
+              "boost": "Boost"
+            }
+          }
+        }
+      }
+    },
+    "select": {
+      "airflow": {
+        "name": "Airflow",
+        "state": {
+          "low": "Low",
+          "medium": "Medium",
+          "high": "High"
+        }
+      }
+    },
+    "switch": {
+      "child_lock": {
+        "name": "Child lock"
+      }
+    }
+  }
+}

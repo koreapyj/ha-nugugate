@@ -1,0 +1,14 @@
+{
+  "entity": {
+    "select": {
+      "airflow": {
+        "default": "mdi:fan"
+      }
+    },
+    "switch": {
+      "child_lock": {
+        "default": "mdi:hand-back-right-off"
+      }
+    }
+  }
+}
