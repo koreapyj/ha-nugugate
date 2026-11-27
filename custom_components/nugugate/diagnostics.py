@@ -8,8 +8,9 @@ from homeassistant.core import HomeAssistant
 from .coordinator import NuguConfigEntry
 
 TO_REDACT = {
-    "state",
-    "id_token",
+    "refresh_token",
+    "code_verifier",
+    "device_id",
     "user_cert_token",
     "regSerialNo",
     "dvcId",

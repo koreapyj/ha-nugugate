@@ -2,39 +2,43 @@
   "config": {
     "step": {
       "user": {
-        "title": "T ID 로그인",
-        "description": "로그인 결과를 Home Assistant로 가져올 방법을 선택하세요.",
+        "title": "SKT 스마트홈 연결",
+        "description": "로그인 방법을 선택하세요.",
         "menu_options": {
-          "callback": "로그인 후 자동으로 돌아오기",
-          "paste": "로그인 후 주소를 직접 붙여넣기"
+          "login": "T ID로 로그인",
+          "token": "액세스 토큰 입력"
         }
       },
-      "callback": {
-        "title": "T ID 로그인"
-      },
-      "paste": {
-        "title": "T ID 로그인",
-        "description": "1. [T ID 로그인 페이지]({login_url})를 열어 로그인합니다.\n2. 로그인이 끝나면 열 수 없는 페이지로 이동합니다. 정상입니다.\n3. 그 페이지의 주소 표시줄에 있는 주소 전체를 복사해 아래에 붙여넣습니다.",
+      "token": {
+        "title": "액세스 토큰 입력",
+        "description": "SKT 스마트홈 계정의 `userCertTknVal` 값을 붙여넣으세요.",
         "data": {
-          "url": "로그인 후 주소"
+          "token": "액세스 토큰"
+        }
+      },
+      "login": {
+        "title": "T ID로 로그인",
+        "description": "1. Chrome이나 Edge에서는 먼저 F12를 누른 뒤 [T ID 로그인 페이지]({login_url})를 열어 로그인합니다.\n2. 로그인이 끝나면 브라우저가 SKT 스마트홈 앱을 열려고 시도하며, 화면에는 아무 일도 일어나지 않습니다.\n3. 브라우저가 열려던 주소를 복사합니다. `tid`로 시작하고 `code=`가 들어 있습니다. Chrome과 Edge는 콘솔(Console) 탭의 오류 메시지에, Firefox는 주소 표시줄에 보여 줍니다.\n4. 아래에 붙여넣습니다.",
+        "data": {
+          "url": "브라우저가 열려던 주소"
         }
       },
       "reauth_confirm": {
         "title": "다시 로그인",
-        "description": "SKT 스마트홈 로그인이 만료되었습니다. T ID로 다시 로그인하세요."
+        "description": "SKT 스마트홈 로그인이 만료되었습니다. 다시 로그인하세요."
       }
     },
     "error": {
-      "invalid_url": "주소에 로그인 결과가 없습니다. # 뒤쪽을 포함해 주소 전체를 복사하세요.",
+      "invalid_url": "로그인 코드가 없습니다. `code=`가 들어 있는 주소 전체를 복사하세요.",
+      "login_refused": "T ID가 로그인을 거부했습니다. 새 링크로 다시 로그인하세요.",
       "invalid_auth": "SKT 스마트홈이 로그인을 거부했습니다. 새 링크로 다시 로그인하세요.",
+      "invalid_token": "SKT 스마트홈이 이 토큰을 거부했습니다.",
       "cannot_connect": "SKT 스마트홈 서버에 연결할 수 없습니다."
     },
     "abort": {
-      "already_configured": "이미 등록된 계정입니다.",
       "cannot_connect": "SKT 스마트홈 서버에 연결할 수 없습니다.",
-      "invalid_auth": "SKT 스마트홈이 로그인을 거부했습니다.",
       "reauth_successful": "다시 로그인했습니다.",
-      "wrong_account": "등록된 계정과 다른 계정입니다."
+      "single_instance_allowed": "이미 설정되어 있습니다. 계정은 하나만 지원합니다."
     }
   },
   "entity": {

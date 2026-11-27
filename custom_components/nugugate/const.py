@@ -6,21 +6,24 @@ import logging
 DOMAIN = "nugugate"
 LOGGER = logging.getLogger(__package__)
 
-CONF_STATE = "state"
-CONF_ID_TOKEN = "id_token"
 CONF_USER_TOKEN = "user_cert_token"
+CONF_REFRESH_TOKEN = "refresh_token"
+CONF_CODE_VERIFIER = "code_verifier"
+CONF_DEVICE_ID = "device_id"
 
 API_HOST = "https://mobile.sktsmarthome.com:9002"
 LOGIN_HOST = "https://vmobile.sktsmarthome.com"
-AUTH_HOST = "https://auth.skt-id.co.kr"
 
 APP_NAME = "com.skt.sh"
-CLIENT_ID = "6931b1a6-16af-4325-b89b-67cbb7dd6703"
+APP_VERSION = "5.9.7"
+# Base64 SHA-256 of the app's signing certificate. T ID only serves the login
+# page to requests carrying a hash derived from it.
+APP_SIGNATURE_HASH = "rSe2ihkc4tkSBLrbQ4VQ9GIAVMFev6E8ELSSzZmP3EA="
 
-CALLBACK_PATH = "/api/nugugate/callback"
-# Nothing answers on this host: the browser lands on an error page and the user
-# copies the address. The SKT ID WAF rejects localhost and private IPs here.
-PASTE_REDIRECT_URI = "http://nugugate.invalid/login_success"
+TID_HOST = "https://tapi.t-id.co.kr"
+TID_CLIENT_ID = "ccae4af0-e47b-4dfd-a01d-74f8db7f3ce8"
+TID_REDIRECT_URI = f"tid{TID_CLIENT_ID}.{APP_NAME}://tidauth/callback"
+TID_SDK_VERSION = "2.6.0"
 
 UPDATE_INTERVAL = timedelta(seconds=10)
 REQUEST_TIMEOUT = 15

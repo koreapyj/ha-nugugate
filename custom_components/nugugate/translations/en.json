@@ -2,39 +2,43 @@
   "config": {
     "step": {
       "user": {
-        "title": "Log in with T ID",
-        "description": "Choose how to hand the login result back to Home Assistant.",
+        "title": "Connect SKT Smart Home",
+        "description": "Choose how to sign in.",
         "menu_options": {
-          "callback": "Log in and return automatically",
-          "paste": "Log in and paste the address manually"
+          "login": "Log in with T ID",
+          "token": "Enter an access token"
         }
       },
-      "callback": {
-        "title": "Log in with T ID"
-      },
-      "paste": {
-        "title": "Log in with T ID",
-        "description": "1. Open the [T ID login page]({login_url}) and log in.\n2. The browser then lands on a page that cannot be loaded. This is expected.\n3. Copy the whole address from the address bar of that page and paste it below.",
+      "token": {
+        "title": "Enter an access token",
+        "description": "Paste the `userCertTknVal` value of your SKT Smart Home account.",
         "data": {
-          "url": "Address after login"
+          "token": "Access token"
+        }
+      },
+      "login": {
+        "title": "Log in with T ID",
+        "description": "1. In Chrome or Edge, press F12 first, then open the [T ID login page]({login_url}) and log in.\n2. The browser then tries to open the SKT Smart Home app, so nothing appears to happen.\n3. Copy the address it tried to open. It starts with `tid` and contains `code=`. Chrome and Edge show it in an error message in the Console tab. Firefox shows it in the address bar.\n4. Paste it below.",
+        "data": {
+          "url": "Address the browser tried to open"
         }
       },
       "reauth_confirm": {
-        "title": "Log in again",
-        "description": "The SKT Smart Home login has expired. Log in with T ID again."
+        "title": "Sign in again",
+        "description": "The SKT Smart Home sign-in has expired. Sign in again."
       }
     },
     "error": {
-      "invalid_url": "The address does not contain a login result. Copy the whole address, including everything after #.",
+      "invalid_url": "The text does not contain a login code. Copy the whole address that contains `code=`.",
+      "login_refused": "T ID refused the login. Log in again with the new link.",
       "invalid_auth": "SKT Smart Home rejected the login. Log in again with the new link.",
+      "invalid_token": "SKT Smart Home rejected this token.",
       "cannot_connect": "Could not reach the SKT Smart Home servers."
     },
     "abort": {
-      "already_configured": "This account is already configured.",
       "cannot_connect": "Could not reach the SKT Smart Home servers.",
-      "invalid_auth": "SKT Smart Home rejected the login.",
-      "reauth_successful": "Logged in again.",
-      "wrong_account": "This is a different account from the one configured."
+      "reauth_successful": "Signed in again.",
+      "single_instance_allowed": "Already configured. Only one account is supported."
     }
   },
   "entity": {

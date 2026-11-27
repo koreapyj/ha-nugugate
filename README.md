@@ -24,23 +24,28 @@ Only dehumidifiers are supported for now. Each device gets these entities:
 
 To install without HACS, copy the `custom_components/nugugate` folder into `custom_components` in your Home Assistant configuration folder.
 
-## Logging in
+Only one account can be configured.
 
-You log in with T ID. The password is never entered into Home Assistant and is not stored. There are two ways to hand the login result back.
+## Signing in
 
-### Log in and return automatically
+There are two ways to sign in.
 
-A T ID login window opens, and you are sent back to Home Assistant when the login finishes.
+### Log in with T ID
 
-This option is not offered when you are using Home Assistant through a private IP address such as `http://192.168.0.10:8123`, or through `localhost`. The SKT login server blocks requests that would return to such an address. Open Home Assistant through `homeassistant.local` or an external domain to use it.
+1. In Chrome or Edge, press F12 first. Then open the **T ID login page** link shown on screen and log in. The password is never entered into Home Assistant and is not stored.
+2. The browser then tries to open the SKT Smart Home app, so nothing appears to happen.
+3. Copy the address it tried to open. It starts with `tid` and contains `code=`.
+   - Chrome and Edge show it in an error message in the Console tab.
+   - Firefox shows it in the address bar.
+4. Paste it into the field.
 
-### Log in and paste the address manually
+The integration keeps a T ID refresh token and uses it to sign in again when SKT stops accepting the current session. If that fails too, Home Assistant asks you to sign in again.
 
-1. Open the **T ID login page** link shown on screen and log in.
-2. The browser then lands on `nugugate.invalid`, a page that cannot be loaded. This is expected.
-3. Copy the whole address from the address bar of that page, including everything after `#`, and paste it into the field.
+### Enter an access token
 
-When the login expires, the integration tries to renew it with the stored login result. If that fails, Home Assistant asks you to log in again.
+Paste the `userCertTknVal` value of your SKT Smart Home account. This is the token the SKT Smart Home app sends in the `Authorization` header of its API requests.
+
+A token entered this way cannot be renewed automatically. When SKT stops accepting it, Home Assistant asks you to sign in again.
 
 ## Troubleshooting
 

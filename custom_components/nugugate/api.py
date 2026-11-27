@@ -4,26 +4,32 @@ import asyncio
 import base64
 import binascii
 from dataclasses import dataclass
+import hashlib
 import json
+import re
 import secrets
+import time
 from typing import Any
-from urllib.parse import parse_qsl, urlsplit
+from urllib.parse import quote, unquote, urlencode
 
 import aiohttp
-from cryptography.hazmat.primitives.asymmetric import padding, rsa
 from yarl import URL
 
 from .const import (
     AIRFLOW_CODES,
     API_HOST,
     APP_NAME,
-    AUTH_HOST,
+    APP_SIGNATURE_HASH,
+    APP_VERSION,
     BUCKET_OK,
-    CLIENT_ID,
     DEVICE_KIND_DEHUMIDIFIER,
     LOGIN_HOST,
     MODES,
     REQUEST_TIMEOUT,
+    TID_CLIENT_ID,
+    TID_HOST,
+    TID_REDIRECT_URI,
+    TID_SDK_VERSION,
 )
 
 _AIRFLOW_BY_CODE = {code: name for name, code in AIRFLOW_CODES.items()}
@@ -45,10 +51,28 @@ class NuguApiError(NuguError):
     pass
 
 
+class TidLoginError(ValueError):
+    pass
+
+
 @dataclass(frozen=True)
 class NuguDevice:
     dvc_id: str
     rtn_dvc_id: str
+
+
+@dataclass(frozen=True)
+class TidLogin:
+    url: str
+    code_verifier: str
+    device_id: str
+
+
+@dataclass(frozen=True)
+class TidTokens:
+    access_token: str
+    refresh_token: str | None
+    claims: dict[str, Any]
 
 
 @dataclass(frozen=True)
@@ -81,7 +105,7 @@ class DehumidifierState:
             online=data.get("connStatYn") == "Y",
             is_on=_on_off(data.get("power")),
             humidity=_to_int(data.get("humidity")),
-            target_humidity=_to_int(data.get("humidity_hope")),
+            target_humidity=_to_int(data.get("humidity_hope")) or None,
             mode=mode_from_code(data.get("mode")),
             airflow=_AIRFLOW_BY_CODE.get(str(data.get("airflow"))),
             child_lock=_on_off(data.get("child_lock")),
@@ -113,25 +137,17 @@ def mode_to_code(mode: str) -> str:
     return f"{MODES.index(mode) + 1:02d}"
 
 
-def parse_redirect_url(url: str) -> tuple[str, str]:
-    parts = urlsplit(url.strip())
-    params = dict(parse_qsl(parts.query)) | dict(parse_qsl(parts.fragment))
-    state = params.get("state")
-    id_token = params.get("id_token")
-    if not state or not id_token:
-        raise ValueError("state or id_token missing")
-    return state, id_token
-
-
-def subject_from_id_token(id_token: str) -> str | None:
-    try:
-        payload = id_token.split(".")[1]
-        claims = json.loads(base64.urlsafe_b64decode(payload + "=" * (-len(payload) % 4)))
-    except (IndexError, ValueError, binascii.Error):
-        return None
-    if not isinstance(claims, dict) or not claims.get("sub"):
-        return None
-    return str(claims["sub"])
+def parse_login_result(text: str) -> str:
+    text = text.strip()
+    if match := re.search(r"[?&#]code=([^&#'\"\s]+)", text):
+        return unquote(match.group(1))
+    if match := re.search(r"[?&#]error_description=([^&#'\"\s]+)", text):
+        raise TidLoginError(unquote(match.group(1)))
+    if match := re.search(r"[?&#]error=([^&#'\"\s]+)", text):
+        raise TidLoginError(unquote(match.group(1)))
+    if re.fullmatch(r"[\w.~-]+", text):
+        return text
+    raise ValueError("code missing")
 
 
 def decode_response(status: int, text: str) -> dict[str, Any]:
@@ -155,14 +171,92 @@ def _b64url(data: bytes) -> str:
     return base64.urlsafe_b64encode(data).decode().rstrip("=")
 
 
-def _b64url_int(value: str) -> int:
-    return int.from_bytes(base64.urlsafe_b64decode(value + "=" * (-len(value) % 4)), "big")
+def _timestamp() -> str:
+    return str(int(time.time() * 1000))
 
 
-def _session_key(jwk: dict[str, str]) -> str:
-    public_key = rsa.RSAPublicNumbers(_b64url_int(jwk["e"]), _b64url_int(jwk["n"])).public_key()
-    token = _b64url(secrets.token_bytes(16)).encode()
-    return _b64url(public_key.encrypt(token, padding.PKCS1v15()))
+def _device_info(device_id: str, nonce: str | None = None) -> str:
+    info = {
+        "os": "Android",
+        "platform": "Android",
+        "device_id": device_id,
+        "manufacturer": "samsung",
+        "model": "SM-S911N",
+        "version": "14",
+        "sdk_version": TID_SDK_VERSION,
+    }
+    if nonce is not None:
+        digest = hashlib.sha256((APP_SIGNATURE_HASH + nonce).encode()).digest()
+        info["app_key_hash"] = _b64url(digest)
+    info["package_name"] = APP_NAME
+    info["app_version"] = APP_VERSION
+    return json.dumps(info, separators=(",", ":"))
+
+
+def _tid_url(path: str, query: dict[str, str]) -> URL:
+    return URL(f"{TID_HOST}{path}?{urlencode(query, quote_via=quote)}", encoded=True)
+
+
+def create_login() -> TidLogin:
+    device_id = secrets.token_hex(8)
+    code_verifier = _b64url(secrets.token_bytes(43))
+    nonce = _timestamp()
+    url = _tid_url(
+        "/oidc/v20/authorize",
+        {
+            "state": _timestamp(),
+            "nonce": nonce,
+            "response_type": "code",
+            "client_id": TID_CLIENT_ID,
+            "prompt": "login",
+            "redirect_uri": TID_REDIRECT_URI,
+            "acr_values": "login",
+            "display": "nativeview",
+            "device_info": _device_info(device_id, nonce),
+            "code_challenge_method": "S256",
+            "code_challenge": _b64url(hashlib.sha256(code_verifier.encode()).digest()),
+        },
+    )
+    return TidLogin(url=str(url), code_verifier=code_verifier, device_id=device_id)
+
+
+def claims_from_id_token(id_token: Any) -> dict[str, Any]:
+    try:
+        payload = id_token.split(".")[1]
+        claims = json.loads(base64.urlsafe_b64decode(payload + "=" * (-len(payload) % 4)))
+    except (AttributeError, IndexError, ValueError, binascii.Error):
+        return {}
+    return claims if isinstance(claims, dict) else {}
+
+
+def build_login_body(tokens: TidTokens) -> dict[str, Any]:
+    claims = tokens.claims
+    if not tokens.access_token or not claims.get("sub") or not claims.get("login_id"):
+        raise NuguAuthError("T ID returned no account")
+
+    def text(key: str) -> str | None:
+        return None if claims.get(key) is None else str(claims[key])
+
+    def verified(key: str) -> bool:
+        return str(claims.get(key)).lower() == "true"
+
+    return {
+        "accessToken": tokens.access_token,
+        "dvcOsNm": "Android",
+        "dvcTknVal": "",
+        "email": text("email"),
+        "email_verified": verified("email_verified"),
+        "loginType": "10",
+        "login_id": text("login_id"),
+        "phone_number": text("phone_number"),
+        "phone_number_id": text("phone_number_id"),
+        "phone_number_id_verified": verified("phone_number_id_verified"),
+        "phone_number_verified": verified("phone_number_verified"),
+        "pushTknVal": "",
+        "sub": text("sub"),
+        # The app sends the literal string "null" when the claim is absent.
+        "subs_id": text("subs_id") or "null",
+    }
 
 
 async def _fetch(
@@ -176,89 +270,122 @@ async def _fetch(
         raise NuguConnectionError(str(err) or type(err).__name__) from err
 
 
-async def _fetch_json(session: aiohttp.ClientSession, url: URL) -> dict[str, Any]:
-    status, text = await _fetch(session, "GET", url)
+def _parse_tid_response(status: int, text: str) -> dict[str, Any]:
+    try:
+        result = json.loads(text)
+    except ValueError:
+        result = None
+    if status == 200 and isinstance(result, dict):
+        return result
+    detail = ""
+    if isinstance(result, dict) and result.get("error"):
+        detail = f" ({result['error']}, detail_code {result.get('detail_code')})"
+    message = f"T ID answered HTTP {status}{detail}"
+    if 400 <= status < 500:
+        raise NuguAuthError(message)
+    raise NuguApiError(message)
+
+
+def _tid_headers(device_info: str) -> dict[str, str]:
+    return {
+        "Content-Type": "application/x-www-form-urlencoded",
+        "tid-device-info": device_info,
+    }
+
+
+async def _async_tid_tokens(
+    session: aiohttp.ClientSession, device_id: str, grant: dict[str, str]
+) -> TidTokens:
+    device_info = _device_info(device_id)
+    status, text = await _fetch(
+        session,
+        "POST",
+        _tid_url(
+            "/oidc/v20/token",
+            {
+                "state": _timestamp(),
+                "nonce": _timestamp(),
+                "response_type": "code",
+                "device_info": device_info,
+                "client_id": TID_CLIENT_ID,
+                **grant,
+            },
+        ),
+        headers=_tid_headers(device_info),
+        allow_redirects=False,
+    )
+    result = _parse_tid_response(status, text)
+    access_token = result.get("access_token")
+    if not access_token:
+        raise NuguAuthError("T ID returned no access token")
+
+    claims = claims_from_id_token(result.get("id_token"))
+    if not claims.get("sub"):
+        status, text = await _fetch(
+            session,
+            "POST",
+            URL(f"{TID_HOST}/oidc/v20/userinfo/clients/{TID_CLIENT_ID}"),
+            headers=_tid_headers(device_info) | {"Authorization": f"Bearer {access_token}"},
+            allow_redirects=False,
+        )
+        claims = _parse_tid_response(status, text)
+    return TidTokens(
+        access_token=access_token, refresh_token=result.get("refresh_token"), claims=claims
+    )
+
+
+async def async_exchange_code(
+    session: aiohttp.ClientSession, login: TidLogin, code: str
+) -> TidTokens:
+    return await _async_tid_tokens(
+        session,
+        login.device_id,
+        {
+            "redirect_uri": TID_REDIRECT_URI,
+            "grant_type": "authorization_code",
+            "code": code,
+            "code_verifier": login.code_verifier,
+        },
+    )
+
+
+async def async_refresh_tokens(
+    session: aiohttp.ClientSession, device_id: str, refresh_token: str, code_verifier: str
+) -> TidTokens:
+    return await _async_tid_tokens(
+        session,
+        device_id,
+        {
+            "grant_type": "refresh_token",
+            "refresh_token": refresh_token,
+            "code_verifier": code_verifier,
+        },
+    )
+
+
+async def async_login_tid(session: aiohttp.ClientSession, tokens: TidTokens) -> str:
+    status, text = await _fetch(
+        session,
+        "POST",
+        URL(LOGIN_HOST).with_path("/api/v8/member/loginTid"),
+        data=json.dumps(build_login_body(tokens)),
+        headers={
+            "Content-Type": "application/json;charset=UTF-8",
+            "Authorization": "",
+            "X-SH-OS-TYPE": "AOS",
+            "X-SH-APP-VERSION": APP_VERSION,
+            "smartmode": "true",
+        },
+    )
     try:
         result = json.loads(text)
     except ValueError as err:
         raise NuguApiError(f"unexpected response (HTTP {status})") from err
-    if not isinstance(result, dict):
-        raise NuguApiError(f"unexpected response (HTTP {status})")
-    return result
-
-
-async def async_create_login_url(
-    session: aiohttp.ClientSession, redirect_uri: str
-) -> tuple[str, str]:
-    auth_info = await _fetch_json(
-        session,
-        URL(API_HOST)
-        .with_path("/v5/member/getAuthKey")
-        .with_query(TAG="ReqBase", dvcOsNm="Android"),
-    )
-    try:
-        common = {
-            "app_name": APP_NAME,
-            "client_id": CLIENT_ID,
-            "client_secret": auth_info["clientSecret"],
-            "imei": "null",
-            "nonce": auth_info["nonceKey"],
-            "state": auth_info["stateCd"],
-        }
-    except KeyError as err:
-        raise NuguApiError(auth_info.get("resultMsg") or "getAuthKey failed") from err
-
-    jwk = await _fetch_json(
-        session,
-        URL(AUTH_HOST)
-        .with_path("/auth/api/v1/keys.do")
-        .with_query(
-            **common,
-            client_type="ANDROID",
-            device_id=secrets.token_hex(8),
-            use_type="API",
-        ),
-    )
-    try:
-        session_key = _session_key(jwk)
-        kid = jwk["kid"]
-    except (KeyError, ValueError) as err:
-        raise NuguApiError("keys.do failed") from err
-
-    login_url = (
-        URL(AUTH_HOST)
-        .with_path("/auth/authorize.do")
-        .with_query(
-            **common,
-            client_type="WEB",
-            device_id=secrets.token_hex(8),
-            kid=kid,
-            redirect_uri=redirect_uri,
-            response_type="id_token",
-            scope="openid",
-            session_key=session_key,
-            service_type="10",
-        )
-    )
-    return str(login_url), common["state"]
-
-
-async def async_login_tid(session: aiohttp.ClientSession, state: str, id_token: str) -> str:
-    result = await _fetch_json(
-        session,
-        URL(LOGIN_HOST)
-        .with_path("/api/v7/member/loginTid")
-        .with_query(
-            app_name=APP_NAME,
-            dvcOsNm="Android",
-            loginType="10",
-            stateCd=state,
-            tIdTknVal=id_token,
-        ),
-    )
-    token = (result.get("body") or {}).get("userCertTknVal")
-    if result.get("resultCd") != "1" or not token:
-        raise NuguAuthError(result.get("resultMsg") or "login failed")
+    body = result.get("body") if isinstance(result, dict) else None
+    token = body.get("userCertTknVal") if isinstance(body, dict) else None
+    if not isinstance(result, dict) or result.get("resultCd") != "1" or not token:
+        code = result.get("resultCd") if isinstance(result, dict) else status
+        raise NuguAuthError(f"login rejected (resultCd {code})")
     return token
 
 
